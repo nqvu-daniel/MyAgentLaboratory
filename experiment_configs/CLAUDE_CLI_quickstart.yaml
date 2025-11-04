@@ -1,0 +1,50 @@
+# Quickstart config to run Agent Laboratory with Anthropic Claude Code CLI.
+# Prereqs:
+#   - Install Claude Code CLI and sign in (verify with `claude --version`).
+#   - Export a non-empty `OPENAI_API_KEY` to satisfy Agent Lab's provider check
+#     (it will not be used when `USE_CLAUDE_CLI=1`, but must be present).
+#   - Optional: set `CLAUDE_MODEL=sonnet` (default is `sonnet`).
+
+copilot-mode: False
+
+# Keep the topic light for a smoke test
+research-topic: "Draft a concise plan (3-5 bullets) for a small, single-file JS experiment that prints a metric. Keep implementation simple and fast."
+
+# Backend model: route via Claude Code CLI
+llm-backend: "claude-cli"
+lit-review-backend: "claude-cli"
+
+language: "English"
+
+# Keep things small for a quick run
+num-papers-lit-review: 2
+num-papers-to-write: 1
+parallel-labs: False
+
+# Reduce solver steps to minimize cost/time
+mlesolver-max-steps: 1
+papersolver-max-steps: 1
+
+# Disable LaTeX compile by default
+compile-latex: False
+
+# Optional toggles
+except-if-fail: False
+lab-index: 1
+
+task-notes:
+  plan-formulation:
+    - "Keep the plan simple and executable in a single script."
+    - "Favor clarity over cleverness and avoid heavy dependencies."
+  data-preparation:
+    - "If any dataset is needed, synthesize a tiny inline dataset."
+  running-experiments:
+    - "Write a very short script (<= ~50 lines) that prints one key metric."
+    - "Avoid network or large downloads. Prefer pure-Python/JS and standard libs."
+  results-interpretation:
+    - "Summarize the observed metric in 2-3 sentences."
+  report-writing:
+    - "Produce a brief report focusing on the plan and the single result."
+  report-refinement:
+    - "Keep feedback concise; do not expand scope."
+

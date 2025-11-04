@@ -1,0 +1,32 @@
+# Example config using OpenRouter to access subscription/aggregated models
+
+copilot-mode: False
+
+research-topic: "Prototype prompt/program synthesis strategies on MATH-500 with cost caps."
+
+# Use your OpenRouter API key via env var OPENROUTER_API_KEY, or paste here if desired
+# api-key is not used when OPENAI_BASE_URL points to OpenRouter; set OPENROUTER_API_KEY env instead
+
+# Backend model routed through OpenRouter (see https://openrouter.ai/models)
+llm-backend: "openai/gpt-5-codex"
+lit-review-backend: "anthropic/claude-sonnet-4.5"
+
+language: "English"
+
+num-papers-lit-review: 3
+num-papers-to-write: 1
+parallel-labs: False
+
+mlesolver-max-steps: 2
+papersolver-max-steps: 1
+
+compile-latex: False
+
+task-notes:
+  plan-formulation:
+    - "Constrain total token usage; prefer concise prompts."
+  running-experiments:
+    - "Use parallelization; keep temp low for code."
+  report-writing:
+    - "Summarize cost and accuracy tradeoffs."
+

@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "paper-search-mcp-openai": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@adamamer20/paper-search-mcp-openai",
+        "--key",
+        "4c4f0353-ffef-4d70-9e80-7ca3b00176bf"
+      ]
+    }
+  }
+}
+

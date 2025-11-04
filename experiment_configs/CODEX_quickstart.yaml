@@ -1,0 +1,54 @@
+# Quickstart config to run Agent Laboratory with OpenAI Codex as the backend.
+# Choose ONE runtime path before running:
+#   A) Codex CLI (no API key required, uses ChatGPT plan):
+#        - Ensure `codex` is installed and logged in (run `codex` once)
+#        - export USE_CODEX_CLI=1
+#   B) Python Agents SDK (requires API key):
+#        - python -m venv .venv && source .venv/bin/activate
+#        - pip install --upgrade openai openai-agents pydantic python-dotenv
+#        - export OPENAI_API_KEY=sk-...
+#        - export USE_CODEX_SDK=1
+
+copilot-mode: False
+
+# Keep the topic light for a smoke test
+research-topic: "Draft a concise plan (3-5 bullets) for a small, single-file JS experiment that prints a metric. Keep implementation simple and fast."
+
+# Backend model (must contain the word "codex" to use Codex paths in Agent Lab)
+llm-backend: "openai/gpt-5-codex"
+lit-review-backend: "openai/gpt-5-codex"
+
+language: "English"
+
+# Keep things small for a quick run
+num-papers-lit-review: 2
+num-papers-to-write: 1
+parallel-labs: False
+
+# Reduce solver steps to minimize cost/time
+mlesolver-max-steps: 1
+papersolver-max-steps: 1
+
+# Disable LaTeX compile by default
+compile-latex: False
+
+# Optional toggles
+except-if-fail: False
+lab-index: 1
+
+task-notes:
+  plan-formulation:
+    - "Keep the plan simple and executable in a single script."
+    - "Favor clarity over cleverness and avoid heavy dependencies."
+  data-preparation:
+    - "If any dataset is needed, synthesize a tiny inline dataset."
+  running-experiments:
+    - "Write a very short script (<= ~50 lines) that prints one key metric."
+    - "Avoid network or large downloads. Prefer pure-Python/JS and standard libs."
+  results-interpretation:
+    - "Summarize the observed metric in 2-3 sentences."
+  report-writing:
+    - "Produce a brief report focusing on the plan and the single result."
+  report-refinement:
+    - "Keep feedback concise; do not expand scope."
+

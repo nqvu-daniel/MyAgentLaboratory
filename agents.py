@@ -725,6 +725,14 @@ class PhDStudentAgent(BaseAgent):
                 "full_text": full_text,
                 "summary": review_text,
             }
+            # Attach provenance tag (non-breaking extra metadata)
+            try:
+                if str(arxiv_id).startswith("AgentRxiv:"):
+                    review_entry["provenance"] = "agentrxiv"
+                else:
+                    review_entry["provenance"] = "arxiv"
+            except Exception:
+                pass
             self.lit_review.append(review_entry)
             return f"Successfully added paper {arxiv_id}", full_text
         except Exception as e:
@@ -734,6 +742,3 @@ class PhDStudentAgent(BaseAgent):
         return "Provided here is a literature review on this topic:\n" + "\n".join(
             f"arXiv ID: {_l['arxiv_id']}, Summary: {_l['summary']}"
             for _l in self.lit_review)
-
-
-

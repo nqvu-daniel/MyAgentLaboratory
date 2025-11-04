@@ -1,0 +1,1 @@
+{"seed":1532837461,"mask_order":[5,6,3,7,2,1,4,0],"dataset":"ag_news:train[:512]","rows_used":512,"notes":"Use 'seed' to initialize the LCG for Float64Array(100_000). Iterate masks in 'mask_order' during --search."}

@@ -323,3 +323,131 @@ def execute_code(code_str, timeout=600, MAX_LEN=1000):
         if not output_queue.empty(): output = output_queue.get()
         else: output = ""
         return output
+
+
+class PaperSearchMCP:
+    """Optional paper search tool that proxies the Smithery Paper Search MCP via
+    the Python Agents SDK runner (scripts/paper_search_mcp_agent_runner.py).
+
+    This is intentionally separate from the core ArxivSearch to avoid changing
+    native behavior. It mirrors the ArxivSearch interface for convenience.
+    """
+    def __init__(self, model: str | None = None):
+        self.model = model or os.getenv('OPENAI_DEFAULT_MODEL') or 'gpt-5'
+        self.runner = Path('scripts') / 'paper_search_mcp_agent_runner.py'
+
+    def _call_runner(self, system: str, user: str) -> str:
+        import subprocess, json
+        if not self.runner.exists():
+            return ""
+        payload = json.dumps({
+            'system': system,
+            'user': user,
+            'query': user,
+            'model': self.model,
+        })
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(self.runner)],
+                input=payload.encode('utf-8'),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=120,
+            )
+            out = proc.stdout.decode('utf-8', errors='ignore').strip().splitlines()[-1] if proc.stdout else ''
+            obj = json.loads(out) if out.startswith('{') else {}
+            if obj.get('type') == 'result':
+                return obj.get('final') or ''
+            return ''
+        except Exception:
+            return ''
+
+    def find_papers_by_str(self, query: str, N: int = 10) -> str:
+        N = max(1, min(int(N or 10), 25))
+        system = (
+            "Return exactly the following normalized format per item, one after another, with a blank line between items:\n"
+            "Title: <title>\n"
+            "Summary: <1-3 sentence summary>\n"
+            "Publication Date: <YYYY or YYYY-MM-DD if known>\n"
+            "Identifier: <arXiv:ID or DOI:... or PMID:...>\n"
+            "Do not add any other text."
+        )
+        user = f"Find {N} recent relevant papers for: {query}"
+        return self._call_runner(system, user)
+
+    def retrieve_full_paper_text(self, identifier: str, MAX_LEN: int = 50000) -> str:
+        system = (
+            "Given an identifier (arXiv ID, DOI:..., or PMID:...), return title and abstract/full text if available."
+            "Use the Paper Search MCP tools to fetch content if possible."
+            "Format strictly as:\nTitle: <title>\nAbstract: <text>"
+        )
+        user = f"Fetch full text for {identifier}"
+        return (self._call_runner(system, user) or '')[:MAX_LEN]
+
+    def resolve_pdf_url(self, identifier: str) -> str:
+        """Ask the MCP runner to resolve a direct PDF URL for the identifier.
+        Returns a URL string or empty string if unavailable.
+        """
+        system = (
+            "Given an identifier (arXiv ID, DOI:..., or PMID:...), resolve a direct PDF URL if possible.\n"
+            "Return exactly in one line: URL: <url>\n"
+            "If unknown, return: URL:"
+        )
+        user = f"Resolve a direct PDF URL for {identifier}"
+        out = self._call_runner(system, user) or ''
+        try:
+            if out.startswith('URL:'):
+                return out.split(':', 1)[1].strip()
+        except Exception:
+            pass
+        return ''
+
+    def resolve_arxiv_id(self, identifier: str) -> str:
+        """Ask the MCP runner to resolve an arXiv ID for the identifier if any.
+        Returns the arXiv ID string or empty string if unavailable.
+        """
+        system = (
+            "Given an identifier (arXiv ID, DOI:..., or PMID:...), resolve an equivalent arXiv ID if one exists.\n"
+            "Return exactly in one line: ARXIV: <id>\n"
+            "If none, return: ARXIV:"
+        )
+        user = f"Resolve arXiv ID for {identifier}"
+        out = self._call_runner(system, user) or ''
+        try:
+            if out.startswith('ARXIV:'):
+                return out.split(':', 1)[1].strip()
+        except Exception:
+            pass
+        return ''
+
+    def fetch_pdf(self, identifier: str, dest_path: Path) -> bool:
+        """Download a PDF for identifier to dest_path using resolved URL."""
+        try:
+            url = self.resolve_pdf_url(identifier)
+            if not url or not url.startswith(('http://', 'https://')):
+                return False
+            import requests
+            r = requests.get(url, timeout=30)
+            r.raise_for_status()
+            dest_path.parent.mkdir(parents=True, exist_ok=True)
+            dest_path.write_bytes(r.content)
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def extract_pdf_text(pdf_path: Path, MAX_LEN: int = 200000) -> str:
+        try:
+            from PyPDF2 import PdfReader
+            reader = PdfReader(str(pdf_path))
+            text = []
+            for page in reader.pages:
+                try:
+                    t = page.extract_text() or ''
+                    if t:
+                        text.append(t)
+                except Exception:
+                    continue
+            return "\n".join(text)[:MAX_LEN]
+        except Exception:
+            return ''

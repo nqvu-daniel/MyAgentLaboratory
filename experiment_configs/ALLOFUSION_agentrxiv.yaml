@@ -1,0 +1,71 @@
+# AlloFusion improvement study (AgentRxiv-inspired)
+
+copilot-mode: True
+
+research-topic: |
+  Improve AlloFusion (allosteric site prediction with LMs + multi‑feature fusion) by incorporating structure/topology signals.
+  Focus on residue‑level graph topology, spatial neighborhoods, residue‑contact features, and sequence/structure fusion strategies.
+  Use structural data (e.g., PDB-derived contact maps, residue graphs, secondary structure, solvent accessibility) alongside language model embeddings.
+
+# Provider selection (set the backend you prefer). Examples:
+#   - "codex" (Codex CLI/SDK integrated)
+#   - "claude-cli" (Claude Code CLI)
+#   - "gpt-4o" (OpenAI API)
+# For continuity with your recent runs, we’ll default to Codex.
+llm-backend: "codex"
+# Use Claude for literature review only. Requires either:
+#  - Claude Code CLI installed + `export USE_CLAUDE_CLI=1` → use "claude-cli"
+#  - or Anthropic API key (`export ANTHROPIC_API_KEY=...`) → use "claude-3.5-sonnet"
+lit-review-backend: "claude-cli"
+
+language: "English"
+
+# Literature review scope
+num-papers-lit-review: 15
+agentrxiv-papers: 5
+agentRxiv: True
+
+# Single paper at a time by default
+num-papers-to-write: 1
+parallel-labs: False
+
+# Compute budget per phase
+mlesolver-max-steps: 3
+papersolver-max-steps: 1
+lab-index: 4
+
+# Keep saves and compile PDFs
+load-existing: False
+except-if-fail: False
+compile-latex: True
+
+# External literature assistant (MCP-backed; parallel to native arXiv tool)
+external-lit-assist: True
+external-lit-rows: 10
+external-lit-model: "gpt-5"
+
+# Notes and constraints for each phase (inspired by MATH_agentrxiv)
+task-notes:
+  literature review:
+    - "Prioritize the provided paywalled reference in papers/ (AlloFusion paper) as a primary source. Summarize and extract key method details."
+    - "Augment with 15 literature items (arXiv + AgentRxiv=5) on allosteric site prediction, protein structure graphs, and LM+structure fusion."
+  plan-formulation:
+    - "Design ONE concrete experiment to augment AlloFusion with topology/structure signals (contact maps, residue graphs, 3D neighborhood radii)."
+    - "Define an explicit data pathway: sequence → LM embeddings; structure → residue graph features (degree, betweenness, PageRank), distances, ASA, SS."
+    - "Specify fusion variants (early, mid, late) and a simple baseline for ablation."
+    - "Keep the plan executable in this repo with small synthetic or sample structures to validate end‑to‑end."
+    - "List exact deliverables (scripts, expected printed metrics, figures)."
+  data-preparation:
+    - "Implement utilities to parse example structures (PDB/mmCIF or small toy structure), build residue contact graphs (distance < 8Å), and compute graph stats."
+    - "Prepare minimal synthetic or bundled sample so experiments run offline (no large downloads)."
+    - "Ensure all file reads/writes are relative to the lab dir and documented."
+  running-experiments:
+    - "Write a single entrypoint script that runs: (i) baseline (LM‑only), (ii) fused (LM+structure), prints metrics (e.g., AUROC/Accuracy/F1 or proxy)."
+    - "Keep it simple and fast; caps: ~50–150 LOC for core experiment; avoid heavy dependencies."
+    - "Persist results to src/experiment_output.log and generate 1–2 small figures if helpful."
+  results-interpretation:
+    - "Summarize whether topology/structure helped over baseline; note which fusion variant worked."
+    - "Identify the most informative structural features and any obvious failure modes."
+  report-writing:
+    - "Write a concise report (LaTeX) stating problem, method (fusion), dataset/sample, results, and limitations."
+    - "Keep figures small and reproducible from src outputs."

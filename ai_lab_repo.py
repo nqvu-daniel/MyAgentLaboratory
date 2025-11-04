@@ -7,6 +7,7 @@ from pathlib import Path
 from datetime import date
 from common_imports import *
 from mlesolver import MLESolver
+from tools import PaperSearchMCP
 import argparse, pickle, yaml
 
 GLOBAL_AGENTRXIV = None
@@ -476,8 +477,157 @@ class LaboratoryWorkflow:
         for _i in range(max_tries):
             print(f"@@ Lab #{self.lab_index} Paper #{self.paper_index} @@")
             feedback = str()
-            # grab summary of papers from arxiv
-            if "```SUMMARY" in resp:
+            enable_disc = os.getenv('ENABLE_DISCOVERY_MCP_COMMANDS', '').lower() in {'1','true'}
+            # External tool: fetch summaries from extended sources
+            if enable_disc and "```EXT_SUMMARY" in resp:
+                try:
+                    query = extract_prompt(resp, "EXT_SUMMARY")
+                    ps = PaperSearchMCP()
+                    papers = ps.find_papers_by_str(query, N=self.arxiv_num_summaries)
+                    header = f"# External Discovery: {query}\n\n"
+                    save_to_file(f"./{self.lab_dir}/src", "external_lit.md", header + (papers or "(no results)"))
+                    feedback = (
+                        f"[External] Wrote discovery results for query '{query}' to src/external_lit.md."
+                    )
+                except Exception as e:
+                    feedback = f"External discovery error: {e}"
+            # External tool: fetch title/abstract for an identifier
+            elif enable_disc and "```EXT_FULL_TEXT" in resp:
+                try:
+                    ident = extract_prompt(resp, "EXT_FULL_TEXT")
+                    ps = PaperSearchMCP()
+                    ft = ps.retrieve_full_paper_text(ident)
+                    header = f"# External Full Text: {ident}\n\n"
+                    save_to_file(f"./{self.lab_dir}/src", "external_lit.md", header + (ft or "(no content)"))
+                    feedback = (
+                        f"[External] Fetched title/abstract for '{ident}' and wrote to src/external_lit.md."
+                    )
+                except Exception as e:
+                    feedback = f"External discovery error: {e}"
+            # External tool: fetch and store a PDF (context only)
+            elif enable_disc and "```EXT_FETCH_PDF" in resp:
+                try:
+                    ident = extract_prompt(resp, "EXT_FETCH_PDF")
+                    ps = PaperSearchMCP()
+                    safe_ident = ident.replace('/', '_').replace(':', '_').replace(' ', '_')[:128]
+                    pdf_path = Path(self.lab_dir) / 'external_papers' / f"{safe_ident}.pdf"
+                    ok = ps.fetch_pdf(ident, pdf_path)
+                    if ok:
+                        # Also extract a text companion for quick reference
+                        txt_dir = Path(self.lab_dir) / 'src' / 'external_text'
+                        txt_dir.mkdir(parents=True, exist_ok=True)
+                        txt_path = txt_dir / f"{safe_ident}.txt"
+                        txt = PaperSearchMCP.extract_pdf_text(pdf_path)
+                        txt_path.write_text(txt or '', encoding='utf-8')
+                        feedback = (
+                            f"[External] Downloaded PDF to {pdf_path} and extracted text to {txt_path}."
+                        )
+                    else:
+                        feedback = "External discovery error: unable to resolve or download PDF."
+                except Exception as e:
+                    feedback = f"External discovery error: {e}"
+            # External tool: add an entry to a separate external literature list
+            elif enable_disc and "```EXT_ADD_PAPER" in resp:
+                try:
+                    payload = extract_prompt(resp, "EXT_ADD_PAPER")
+                    ident = payload.split("\n")[0].strip()
+                    summary = "\n".join(payload.split("\n")[1:]).strip()
+                    entry = {"identifier": ident, "summary": summary}
+                    self.external_lit_review.append(entry)
+                    # Persist md/json alongside src/
+                    ext_dir = Path(self.lab_dir) / 'src'
+                    import json as _json
+                    (ext_dir / 'external_lit_review.json').write_text(_json.dumps(self.external_lit_review, indent=2, ensure_ascii=False), encoding='utf-8')
+                    md_lines = ["# External Literature Review (Discovery)"]
+                    for e in self.external_lit_review:
+                        md_lines.append(f"- Identifier: {e['identifier']}\n  Summary: {e['summary']}")
+                    (ext_dir / 'external_lit_review.md').write_text("\n".join(md_lines), encoding='utf-8')
+                    feedback = f"[External] Added {ident} to external_lit_review (context only)."
+                except Exception as e:
+                    feedback = f"External discovery error: {e}"
+            # External tool: attempt promotion to official (resolve arXiv; then add)
+            elif enable_disc and "```EXT_PROMOTE_TO_OFFICIAL" in resp:
+                try:
+                    payload = extract_prompt(resp, "EXT_PROMOTE_TO_OFFICIAL")
+                    ident = payload.split("\n")[0].strip()
+                    summary = "\n".join(payload.split("\n")[1:]).strip()
+                    ps = PaperSearchMCP()
+                    arx = ps.resolve_arxiv_id(ident)
+                    if arx:
+                        # Use native ADD_PAPER path internally
+                        _feedback, _fulltext = self.phd.add_review(f"{arx}\n{summary}", arx_eng)
+                        # Attach provenance metadata to the last official entry
+                        try:
+                            if self.phd.lit_review:
+                                self.phd.lit_review[-1]["original_id"] = ident
+                                self.phd.lit_review[-1]["peer_reviewed"] = "unknown"
+                        except Exception:
+                            pass
+                        feedback = f"[External] Promoted to official via arXiv ID {arx}."
+                    else:
+                        feedback = (
+                            "External discovery: could not resolve to arXiv. "
+                            "Please use native arXiv pathway when available, or keep this entry in the external list."
+                        )
+                except Exception as e:
+                    feedback = f"External discovery error: {e}"
+            # External tool: promote to official via AgentRxiv (when no arXiv mapping exists)
+            elif enable_disc and "```EXT_PROMOTE_TO_AGENTRXIV" in resp:
+                try:
+                    payload = extract_prompt(resp, "EXT_PROMOTE_TO_AGENTRXIV")
+                    ident = payload.split("\n")[0].strip()
+                    summary = "\n".join(payload.split("\n")[1:]).strip()
+                    # Derive a safe filename stem
+                    safe_ident = ident.replace('/', '_').replace(':', '_').replace(' ', '_')[:128]
+                    pdf_src = Path(self.lab_dir) / 'external_papers' / f"{safe_ident}.pdf"
+                    # Ensure a PDF exists locally; if not, try to fetch
+                    if not pdf_src.exists():
+                        ps = PaperSearchMCP()
+                        ok = ps.fetch_pdf(ident, pdf_src)
+                        if not ok:
+                            feedback = "External discovery error: unable to resolve or download PDF for AgentRxiv promotion."
+                            # fall through to next turn
+                            pass
+                    # Copy to uploads and index
+                    uploads_dir = Path('uploads')
+                    uploads_dir.mkdir(parents=True, exist_ok=True)
+                    dest = uploads_dir / f"{safe_ident}.pdf"
+                    try:
+                        shutil.copyfile(pdf_src, dest)
+                    except Exception:
+                        # If copy failed but source present, try reading/writing
+                        data = pdf_src.read_bytes()
+                        dest.write_bytes(data)
+                    # Update DB and resolve ID
+                    with app.app_context():
+                        update_papers_from_uploads()
+                        try:
+                            paper_row = Paper.query.filter_by(filename=dest.name).first()
+                            if paper_row is None:
+                                feedback = "External discovery error: AgentRxiv indexing failed."
+                            else:
+                                agentrxiv_id = f"AgentRxiv:ID_{paper_row.id}"
+                                # Cache full text for AgentRxiv retrieval
+                                try:
+                                    text = AgentRxiv.read_pdf_pypdf2(str(dest))
+                                    GLOBAL_AGENTRXIV.pdf_text[agentrxiv_id] = text
+                                except Exception:
+                                    pass
+                                # Add via native path (official)
+                                _fb, _ft = self.phd.add_review(f"{agentrxiv_id}\n{summary}", arx_eng, agentrxiv=True, GLOBAL_AGENTRXIV=GLOBAL_AGENTRXIV)
+                                # Attach provenance extras
+                                try:
+                                    if self.phd.lit_review:
+                                        self.phd.lit_review[-1]["original_id"] = ident
+                                        self.phd.lit_review[-1]["peer_reviewed"] = "unknown"
+                                except Exception:
+                                    pass
+                                feedback = f"[External] Promoted to official via AgentRxiv ID {agentrxiv_id}."
+                        except Exception as e2:
+                            feedback = f"External discovery error: {e2}"
+                except Exception as e:
+                    feedback = f"External discovery error: {e}"
+            elif "```SUMMARY" in resp:
                 query = extract_prompt(resp, "SUMMARY")
                 papers = arx_eng.find_papers_by_str(query, N=self.arxiv_num_summaries)
                 if self.agentRxiv:
@@ -680,7 +830,7 @@ def parse_yaml(yaml_file_loc):
     if 'llm-backend' in agentlab_data: parser.llm_backend = agentlab_data["llm-backend"]
     else: parser.llm_backend = "o3-mini"
     if 'lit-review-backend' in agentlab_data: parser.lit_review_backend = agentlab_data["lit-review-backend"]
-    else: parser.lit_review_backend = "gpt-4o-mini"
+    else: parser.lit_review_backend = None  # fall back to llm-backend when absent
     if 'language' in agentlab_data: parser.language = agentlab_data["language"]
     else: parser.language = "English"
     if 'num-papers-lit-review' in agentlab_data: parser.num_papers_lit_review = agentlab_data["num-papers-lit-review"]
@@ -706,6 +856,11 @@ def parse_yaml(yaml_file_loc):
     if 'agentrxiv-papers' in agentlab_data: parser.agentrxiv_papers = agentlab_data["agentrxiv-papers"]
     else:  parser.agentrxiv_papers = 5
 
+    # Optional external literature assistant (non-invasive)
+    parser.external_lit_assist = agentlab_data.get('external-lit-assist', False)
+    parser.external_lit_rows = agentlab_data.get('external-lit-rows', 10)
+    parser.external_lit_model = agentlab_data.get('external-lit-model', 'gpt-5')
+
     if 'lab-index' in agentlab_data: parser.lab_index = agentlab_data["lab-index"]
     else: parser.lab_index = 0
     return parser
@@ -725,6 +880,12 @@ if __name__ == "__main__":
     agentRxiv = args.agentRxiv.lower() == "true" if type(args.agentRxiv) == str else args.agentRxiv
     construct_agentRxiv = args.construct_agentRxiv.lower() == "true" if type(args.construct_agentRxiv) == str else args.construct_agentRxiv
     lab_index = int(args.lab_index) if type(args.construct_agentRxiv) == str else args.lab_index
+    external_lit_assist = args.external_lit_assist.lower() == "true" if type(args.external_lit_assist) == str else args.external_lit_assist
+    try: external_lit_rows = int(args.external_lit_rows)
+    except Exception: external_lit_rows = 10
+    external_lit_model = args.external_lit_model
+    if external_lit_assist:
+        os.environ['ENABLE_DISCOVERY_MCP_COMMANDS'] = '1'
 
     try: num_papers_to_write = int(args.num_papers_to_write.lower()) if type(args.num_papers_to_write) == str else args.num_papers_to_write
     except Exception: raise Exception("args.num_papers_lit_review must be a valid integer!")
@@ -780,6 +941,12 @@ if __name__ == "__main__":
         "results interpretation": llm_backend,
         "paper refinement":       llm_backend,
     }
+    # If a separate backend is provided for literature review, honor it
+    try:
+        if hasattr(args, 'lit_review_backend') and args.lit_review_backend:
+            agent_models["literature review"] = args.lit_review_backend
+    except Exception:
+        pass
     if parallel_labs:
         remove_figures()
         GLOBAL_AGENTRXIV = AgentRxiv()
@@ -842,9 +1009,28 @@ if __name__ == "__main__":
             os.mkdir(os.path.join(".", lab_direct))
             os.mkdir(os.path.join(f"./{lab_direct}", "src"))
             os.mkdir(os.path.join(f"./{lab_direct}", "tex"))
+            # Optional: external literature assistant (discovery-only)
+            task_notes_LLM_local = list(task_notes_LLM)
+            if external_lit_assist:
+                try:
+                    ps = PaperSearchMCP(model=external_lit_model)
+                    ext_md = ps.find_papers_by_str(research_topic, N=external_lit_rows) or ""
+                    save_to_file(f"./{lab_direct}/src", "external_lit.md", ext_md)
+                    # Add concise notes pointing to the artifact
+                    note_text = (
+                        "External references (discovery-only) are available in src/external_lit.md. "
+                        "Use EXT_SUMMARY, EXT_FULL_TEXT, EXT_FETCH_PDF for external sources. "
+                        "Use EXT_ADD_PAPER for the separate external list. "
+                        "Use EXT_PROMOTE_TO_OFFICIAL to attempt adding to the official lit review (resolves to arXiv when possible). "
+                        "Official entries used downstream require the arXiv-native pathway."
+                    )
+                    task_notes_LLM_local.append({"phases": ["literature review"], "note": note_text})
+                    task_notes_LLM_local.append({"phases": ["plan formulation"], "note": "Consult src/external_lit.md for broader context if helpful."})
+                except Exception as e:
+                    print(f"External lit assist error: {e}")
             lab = LaboratoryWorkflow(
                 research_topic=research_topic,
-                notes=task_notes_LLM,
+                notes=task_notes_LLM_local,
                 agent_model_backbone=agent_models,
                 human_in_loop_flag=human_in_loop,
                 openai_api_key=api_key,
@@ -882,10 +1068,3 @@ Advancements:
 - Run agent labs in parallel (asynch) 
 
 """
-
-
-
-
-
-
-
