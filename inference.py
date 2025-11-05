@@ -228,6 +228,7 @@ def query_model(model_str, prompt, system_prompt, openai_api_key=None, gemini_ap
             pass
         return out.strip()
 
+
     def _claude_session_key(model_name: str, system_prompt: str, phase: str) -> str:
         try:
             h = hashlib.sha1(system_prompt.encode('utf-8')).hexdigest()[:10]

@@ -1,11 +1,14 @@
 # AlloFusion improvement study (AgentRxiv-inspired)
+# WARNING: Full training/deployment should NOT run on this Mac.
+# - Local experiments are OK (keep them light-to-moderate in scope).
+# - Use cloud for heavy training, long-running jobs, or full deployments.
 
 copilot-mode: True
 
 research-topic: |
-  Improve AlloFusion (allosteric site prediction with LMs + multi‑feature fusion) by incorporating structure/topology signals.
-  Focus on residue‑level graph topology, spatial neighborhoods, residue‑contact features, and sequence/structure fusion strategies.
-  Use structural data (e.g., PDB-derived contact maps, residue graphs, secondary structure, solvent accessibility) alongside language model embeddings.
+  Improve AlloFusion (allosteric site prediction with LMs + multi‑feature fusion).
+  Consider incorporating additional signals such as structure/topology (e.g., contact maps, residue graphs, spatial features) if beneficial.
+  Research and decide on the most promising approach to enhance prediction performance.
 
 # Provider selection (set the backend you prefer). Examples:
 #   - "codex" (Codex CLI/SDK integrated)
@@ -47,25 +50,75 @@ external-lit-model: "gpt-5"
 # Notes and constraints for each phase (inspired by MATH_agentrxiv)
 task-notes:
   literature review:
-    - "Prioritize the provided paywalled reference in papers/ (AlloFusion paper) as a primary source. Summarize and extract key method details."
-    - "Augment with 15 literature items (arXiv + AgentRxiv=5) on allosteric site prediction, protein structure graphs, and LM+structure fusion."
+    - "Review the AlloFusion paper in papers/ as the PRIMARY source. Extract the baseline metrics they report."
+    - "Survey 15+ papers on allosteric site prediction, protein language models, and structure-based prediction methods."
+    - "Research promising improvement directions: structural features (contact maps, residue graphs, 3D neighborhoods), attention mechanisms, multi-task learning, or novel fusion strategies."
+    - "Extract what datasets/benchmarks AlloFusion uses and their reported performance."
+    - "DO NOT spend too long on literature review. Move to planning quickly."
   plan-formulation:
-    - "Design ONE concrete experiment to augment AlloFusion with topology/structure signals (contact maps, residue graphs, 3D neighborhood radii)."
-    - "Define an explicit data pathway: sequence → LM embeddings; structure → residue graph features (degree, betweenness, PageRank), distances, ASA, SS."
-    - "Specify fusion variants (early, mid, late) and a simple baseline for ablation."
-    - "Keep the plan executable in this repo with small synthetic or sample structures to validate end‑to‑end."
-    - "List exact deliverables (scripts, expected printed metrics, figures)."
+    - "You should come up with a plan for only ONE experiment aimed at improving AlloFusion's allosteric site prediction performance."
+    - "Your plan should propose a concrete, novel enhancement to AlloFusion."
+    - "Your evaluation should aim to demonstrate measurable improvement over the AlloFusion baseline using your novel approach."
+    - "The experiment MUST be executable in this repo with minimal dependencies."
+    - "Use small sample data or synthetic examples - do not download large datasets."
+    - "Local experiments are OK on this Mac; keep datasets small and runtimes short."
+    - "Do NOT plan any full/long training locally. Full training is cloud-only."
+    - "You must evaluate using standard metrics: AUROC, accuracy, precision, recall, F1 score."
+    - "Clearly define: (1) baseline approach, (2) your improvement, (3) expected features/inputs, (4) evaluation metrics."
+    - "List exact deliverables: scripts to run, expected outputs, figures to generate."
+    - "Keep the scope small and fast to iterate - prioritize one strong idea over multiple weak ones."
+    - "Consider computational requirements: M4 Max MacBook (48GB RAM) can handle most ML tasks. Only request cloud GPU if you need CUDA or heavy training."
+    - "If planning to use cloud resources, specify in your plan: GPU requirements (T4/V100/A100), estimated runtime, and why local execution won't work."
+    - "DO NOT PLAN FOR TOO LONG. Submit your plan soon."
   data-preparation:
-    - "Implement utilities to parse example structures (PDB/mmCIF or small toy structure), build residue contact graphs (distance < 8Å), and compute graph stats."
-    - "Prepare minimal synthetic or bundled sample so experiments run offline (no large downloads)."
-    - "Ensure all file reads/writes are relative to the lab dir and documented."
+    - "You must prepare sample data that allows end-to-end testing of your approach."
+    - "Prepare minimal sample data for validating your approach (small protein sequences + structures if needed)."
+    - "Use synthetic/toy examples if needed to avoid large downloads. Experiments should run offline."
+    - "If using structural data: parse PDB files with Bio.PDB, compute contact maps (threshold=8Å), extract features."
+    - "If using sequence data only: prepare sample protein sequences with labeled allosteric sites."
+    - "ALL file paths must be relative to the lab directory (NO absolute paths)."
+    - "Document data format and structure clearly in comments."
+    - "Here is sample code to load a PDB file:\nfrom Bio.PDB import PDBParser\nparser = PDBParser()\nstructure = parser.get_structure('protein', pdb_file)\nresidues = list(structure.get_residues())"
+    - "IMPORTANT: You are running on a MacBook M4 Max with 48GB unified memory. Most PyTorch/TensorFlow/sklearn code works fine on Apple Silicon."
+    - "If you need CUDA-specific libraries or Linux-only dependencies, you MUST ask the human for cloud deployment."
+    - "When requesting cloud deployment, provide: (1) exact files/folders to upload, (2) installation commands (pip install...), (3) commands to run experiments."
   running-experiments:
-    - "Write a single entrypoint script that runs: (i) baseline (LM‑only), (ii) fused (LM+structure), prints metrics (e.g., AUROC/Accuracy/F1 or proxy)."
-    - "Keep it simple and fast; caps: ~50–150 LOC for core experiment; avoid heavy dependencies."
-    - "Persist results to src/experiment_output.log and generate 1–2 small figures if helpful."
+    - "For all strings you instantiate you must use triple quotes (''')"
+    - "You must evaluate using: AUROC, accuracy, precision, recall, F1 score."
+    - "Implement ONE main experiment script that runs baseline vs. your improved approach."
+    - "You should come up with ONE experiment aimed at improving AlloFusion."
+    - "Your code MUST be modular with clear functions for: (1) loading data, (2) extracting features, (3) model inference, (4) evaluation."
+    - "Print intermediate results as experiments run (accuracy after each fold/batch/sample)."
+    - "ALL results must be saved to experiment_output.log or similar in the lab directory."
+    - "You must generate 1-3 informative figures (ROC curve, confusion matrix, feature importance)."
+    - "Use the following code for evaluation:\nfrom sklearn.metrics import roc_auc_score, accuracy_score, precision_recall_fscore_support\nacc = accuracy_score(y_true, y_pred)\nprec, rec, f1, _ = precision_recall_fscore_support(y_true, y_pred, average='binary')\nauroc = roc_auc_score(y_true, y_scores)"
+    - "For ROC curves use:\nfrom sklearn.metrics import roc_curve\nimport matplotlib.pyplot as plt\nfpr, tpr, _ = roc_curve(y_true, y_scores)\nplt.plot(fpr, tpr)\nplt.xlabel('False Positive Rate')\nplt.ylabel('True Positive Rate')\nplt.savefig('roc_curve.png', dpi=300)"
+    - "If experiments fail or perform poorly, iterate and try improvements until results are good."
+    - "YOU MUST ITERATE UNTIL YOU GET GOOD RESULTS."
+    - "Keep total code under 300-400 lines for maintainability."
+    - "Create very thoughtful figures that would make a good research study."
+    - "Generate figures with clear, publication-quality design."
+    - "IMPORTANT: You are on a MacBook M4 Max (48GB RAM). Running experiments locally is fine—keep them small/moderate."
+    - "NEVER run full/long training locally on this Mac. Use cloud for heavy jobs or full deployment."
+    - "If you need NVIDIA GPU (CUDA) or Linux-only tools, ask the human to deploy on cloud (they will do it!)."
+    - "When requesting cloud deployment, provide DETAILED instructions:\n  1. Files to upload: 'Upload the entire lab_xxx folder to the cloud instance'\n  2. Setup commands: 'ssh into instance, then run: cd lab_xxx && pip install torch torchvision biopython scikit-learn matplotlib pandas'\n  3. Run commands: 'python run_experiment.py --mode train && python run_experiment.py --mode eval'\n  4. What to retrieve: 'Download experiment_output.log and all .png figures from the results/ folder back to local'\n  5. Expected runtime: 'Should take ~30 minutes on a T4 GPU'"
+    - "Because you are in COPILOT MODE, you can communicate with the human to coordinate cloud deployments!"
   results-interpretation:
-    - "Summarize whether topology/structure helped over baseline; note which fusion variant worked."
-    - "Identify the most informative structural features and any obvious failure modes."
+    - "Compare your improved approach against the AlloFusion baseline using all computed metrics."
+    - "You must quantify improvements clearly with exact numbers and percentages."
+    - "Identify which aspects of your approach contributed most to improvements (or why it failed)."
+    - "If using additional features: analyze feature importance or ablations to understand what helped."
+    - "Report any failure modes, edge cases, or limitations observed."
+    - "Be honest about results - if improvement is marginal or negative, analyze why and suggest future directions."
+    - "State improvements like: 'Improved AUROC from X to Y (+Z% relative improvement)'."
+    - "If experiments were run on cloud: document the compute resources used (GPU type, runtime) for reproducibility."
   report-writing:
-    - "Write a concise report (LaTeX) stating problem, method (fusion), dataset/sample, results, and limitations."
-    - "Keep figures small and reproducible from src outputs."
+    - "Write a clear, concise LaTeX report with: introduction, methods, experiments, results, discussion, limitations."
+    - "You must include all key metrics and comparisons in a results table."
+    - "Compare against the AlloFusion baseline throughout the report."
+    - "Embed generated figures (ROC curves, feature importance, etc.) in the report."
+    - "Be specific about what was implemented and tested."
+    - "Include an experimental setup section documenting: hardware used (M4 Max local or cloud GPU), software versions, runtime."
+    - "Discuss why your approach worked (or didn't work) with technical reasoning."
+    - "Keep report focused and readable - aim for 3-5 pages including figures."
+    - "ALL figures must be referenced in text and have descriptive captions."

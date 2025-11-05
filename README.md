@@ -329,3 +329,5 @@ Sample Agent Skills file
 - Use directly with Claude Code:
   - `claude --print --output-format json --agents "$(cat claude_agents.json)" 'Use the postdoc agent to draft a plan for Phase: plan formulation'`
   - or set `CLAUDE_AGENTS_FILE=./claude_agents.json` and let Agent Lab pass it through automatically.
+
+ 

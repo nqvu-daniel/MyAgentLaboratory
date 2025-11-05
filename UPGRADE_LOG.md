@@ -5,6 +5,7 @@ This document summarizes the upgrades added to Agent Laboratory in this session.
 ## Highlights
 - Forward‑compatible model routing (OpenAI/Anthropic/Google/DeepSeek) with safe fallbacks.
 - Claude Code (CLI) integration with per‑phase sessions, Agent Skills, and auto `@skill` mapping.
+
 - Codex integration via Python OpenAI Agents SDK:
   - Plain SDK runner with optional workspace tools (FS/search/shell/http).
   - MCP pattern runner that launches `npx codex mcp` and orchestrates Codex via SDK (mirrors OpenAI guide).
@@ -100,4 +101,3 @@ This document summarizes the upgrades added to Agent Laboratory in this session.
 - Add structured outputs (zod/Pydantic schemas) to enforce fenced commands at the SDK layer.
 - Extend MCP examples (multi‑agent handoffs) as sample scripts without changing Agent Lab orchestration.
 - Per‑phase tool policies (e.g., enable shell only during “running experiments”).
-
