@@ -1,0 +1,48 @@
+# Lightweight literature-only run
+
+copilot-mode: True
+
+research-topic: |
+  Allosteric site prediction — fetch ~5 recent papers and produce a concise
+  synthesis of the latest approaches, datasets, and metrics. Keep it brief
+  and practical (1–2 paragraphs + bullet points + citations).
+
+# Backends (adjust to your environment)
+llm-backend: "codex" # default agent backend
+lit-review-backend: "claude-cli" # use Claude Code CLI for lit review if available
+
+language: "English"
+
+# Scope and budget (minimal)
+num-papers-lit-review: 5
+num-papers-to-write: 1
+parallel-labs: False
+mlesolver-max-steps: 1
+papersolver-max-steps: 1
+
+# Keep it fast: no LaTeX
+load-previous: False
+except-if-fail: False
+compile-latex: True
+
+# Optional MCP discovery assist (non-blocking)
+external-lit-assist: True
+external-lit-rows: 8
+external-lit-model: "gpt-5"
+
+task-notes:
+  literature review:
+    - "Focus strictly on allosteric site prediction: identify 5 RECENT papers."
+    - "For each: capture title, venue/year, key idea, data used, metrics."
+    - "Write a short synthesis (1–2 paragraphs) describing what's new lately."
+    - "End with a bullet list: datasets, metrics, and any open problems."
+  plan-formulation:
+    - "This is a literature-only run. Do NOT plan new experiments. Summarize next steps as optional future work."
+  data-preparation:
+    - "No datasets to prepare. Output a 2–3 bullet outline of public datasets relevant to allosteric site prediction (names + links if known)."
+  running-experiments:
+    - "Skip experiments. Print 'No experiments in literature-only run.'"
+  results-interpretation:
+    - "Summarize trends from the literature (no experimental results)."
+  report-writing:
+    - "Write a short textual report (no LaTeX) with: overview, recent methods, datasets/metrics, and concise conclusions."

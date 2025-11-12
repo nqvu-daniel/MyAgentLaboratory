@@ -104,6 +104,24 @@ sudo apt install pdflatex
 
 `python ai_lab_repo.py --yaml-location "experiment_configs/MATH_agentlab.yaml"`
 
+#### PyTorch/Torchvision compatibility
+
+If running `ai_lab_repo.py` crashes with `operator torchvision::nms does not exist` while importing `sentence_transformers` or `transformers`, it means the versions of `torch` and `torchvision` in your environment were built separately and ended up missing a core operator. The easiest fix is to reinstall both packages from the official PyTorch wheel index so they share the same build:
+
+```bash
+pip install --upgrade --force-reinstall \
+  --index-url https://download.pytorch.org/whl/cpu \
+  torch==2.5.1 torchvision==0.22.1 torchaudio==2.7.1
+```
+
+After the reinstall finishes, rerun `pip install -r requirements.txt` (inside your `venv`) and confirm the versions with:
+
+```bash
+python -c "import torch, torchvision; print(torch.__version__, torchvision.__version__)"
+```
+
+The problem should disappear once both packages report the versions above and the CPU wheels share the same binaries.
+
 
 ### Co-Pilot mode
 

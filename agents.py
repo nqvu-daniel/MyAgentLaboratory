@@ -1,7 +1,7 @@
 from utils import *
 from tools import *
 from inference import *
-import random, string
+import random, string, os, json, datetime
 
 
 def extract_json_between_markers(llm_output):
@@ -274,11 +274,41 @@ class BaseAgent:
                     self.history.pop(_i)
         if len(self.history) >= self.max_hist_len:
             self.history.pop(0)
+        try:
+            self._append_chat_log(phase=phase, step=step, research_topic=research_topic, prompt=prompt, response=model_resp, feedback=feedback)
+        except Exception:
+            pass
         return model_resp
 
     def reset(self):
         self.history.clear()  # Clear the deque
         self.prev_comm = ""
+
+    def _append_chat_log(self, phase, step, research_topic, prompt, response, feedback):
+        lab_dir = getattr(self, 'lab_dir', None)
+        if not lab_dir:
+            return
+        log_dir = os.path.join(lab_dir, 'src', 'chat_logs')
+        os.makedirs(log_dir, exist_ok=True)
+        fname = phase.replace(' ', '_') + '.log'
+        path = os.path.join(log_dir, fname)
+        now = datetime.datetime.now().isoformat(timespec='seconds')
+        role = self.__class__.__name__
+        entry = {
+            'time': now,
+            'phase': phase,
+            'step': int(step),
+            'role': role,
+            'research_topic': research_topic,
+            'feedback': feedback,
+            'prompt': prompt,
+            'response': response,
+        }
+        try:
+            with open(path, 'a', encoding='utf-8') as f:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
 
     def context(self, phase):
         raise NotImplementedError("Subclasses should implement this method.")

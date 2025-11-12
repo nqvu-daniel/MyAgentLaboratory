@@ -7,7 +7,7 @@ copilot-mode: True
 
 research-topic: |
   Improve AlloFusion (allosteric site prediction with LMs + multi‑feature fusion).
-  Consider incorporating additional signals such as structure/topology (e.g., contact maps, residue graphs, spatial features) if beneficial.
+  Consider (you do not have to focus on this) incorporating additional signals such as structure/topology (e.g., contact maps, residue graphs, spatial features) if beneficial.
   Research and decide on the most promising approach to enhance prediction performance.
 
 # Provider selection (set the backend you prefer). Examples:

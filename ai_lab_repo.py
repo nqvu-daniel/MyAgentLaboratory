@@ -98,6 +98,10 @@ class LaboratoryWorkflow:
         self.professor = ProfessorAgent(model=self.model_backbone, notes=self.notes, max_steps=self.max_steps, openai_api_key=self.openai_api_key)
         self.ml_engineer = MLEngineerAgent(model=self.model_backbone, notes=self.notes, max_steps=self.max_steps, openai_api_key=self.openai_api_key)
         self.sw_engineer = SWEngineerAgent(model=self.model_backbone, notes=self.notes, max_steps=self.max_steps, openai_api_key=self.openai_api_key)
+        try:
+            self.set_agent_attr("lab_dir", self.lab_dir)
+        except Exception:
+            pass
 
 
     def set_model(self, model):
@@ -199,6 +203,10 @@ class LaboratoryWorkflow:
                     self.phase_status["report refinement"] = False
                     self.perform_research()
                 if self.save: self.save_state(subtask)
+                try:
+                    self.write_status(subtask)
+                except Exception:
+                    pass
                 # Calculate and print the duration of the phase
                 phase_end_time = time.time()
                 phase_duration = phase_end_time - phase_start_time
@@ -238,6 +246,31 @@ class LaboratoryWorkflow:
                 return True
             else: raise Exception("Model did not respond")
 
+    def write_status(self, current_subtask):
+        try:
+            status = {
+                "current_subtask": current_subtask,
+                "paper_index": self.paper_index,
+                "lab_index": self.lab_index,
+                "lab_dir": self.lab_dir,
+                "phase_status": self.phase_status,
+                "statistics_per_phase": self.statistics_per_phase,
+                "artifacts": {
+                    "code": os.path.join(self.lab_dir or '', 'src', 'run_experiments.py'),
+                    "log": os.path.join(self.lab_dir or '', 'src', 'experiment_output.log'),
+                    "pdf": os.path.join(self.lab_dir or '', 'tex', 'temp.pdf'),
+                    "chat_logs": os.path.join(self.lab_dir or '', 'src', 'chat_logs'),
+                },
+                "last_checkpoint": f"state_saves/Paper{self.paper_index}.pkl",
+                "time": datetime.now().isoformat(timespec='seconds'),
+            }
+            out_dir = os.path.join(self.lab_dir, 'src')
+            os.makedirs(out_dir, exist_ok=True)
+            with open(os.path.join(out_dir, 'status.json'), 'w', encoding='utf-8') as f:
+                json.dump(status, f, indent=2)
+        except Exception:
+            pass
+
     def report_writing(self):
         """
         Perform report writing phase
@@ -262,6 +295,18 @@ class LaboratoryWorkflow:
         else: report_title = "\n".join([str(random.randint(0, 10)) for _ in range(10)])
         if self.agentRxiv: shutil.copyfile(self.lab_dir + "/tex/temp.pdf", f"uploads/{report_title}.pdf")
         if self.verbose: print(f"Report writing completed, reward function score: {score}")
+        # Hint for vision-capable agents (Claude/Codex) to directly read local artifacts
+        try:
+            self.notes.append({
+                "phases": ["report refinement", "results interpretation"],
+                "note": (
+                    f"Report PDF (if compiled) is at: {self.lab_dir}/tex/temp.pdf. "
+                    f"Figures and logs live under: {self.lab_dir}/src. "
+                    f"You can reference these directories directly to read images and PDFs."
+                ),
+            })
+        except Exception:
+            pass
         if self.human_in_loop_flag["report writing"]:
             retry = self.human_in_loop("report writing", report)
             if retry: return retry
@@ -337,6 +382,17 @@ class LaboratoryWorkflow:
         save_to_file(f"./{self.lab_dir}/src", "experiment_output.log", exp_results)
         self.set_agent_attr("results_code", code)
         self.set_agent_attr("exp_results", exp_results)
+        # Hint for vision-capable agents (Claude/Codex) to directly read local artifacts
+        try:
+            self.notes.append({
+                "phases": ["results interpretation"],
+                "note": (
+                    f"Artifacts are in: {self.lab_dir}/src. "
+                    f"You can directly read images and PDFs by referencing this directory."
+                ),
+            })
+        except Exception:
+            pass
         # reset agent state
         self.reset_agents()
         return False
@@ -947,6 +1003,30 @@ if __name__ == "__main__":
             agent_models["literature review"] = args.lit_review_backend
     except Exception:
         pass
+    # Resume from previous checkpoint if requested
+    if load_previous:
+        try:
+            ckpt_dir = Path("state_saves")
+            if ckpt_dir.exists():
+                candidates = sorted(
+                    ckpt_dir.glob("Paper*.pkl"),
+                    key=lambda p: p.stat().st_mtime,
+                    reverse=True,
+                )
+            else:
+                candidates = []
+            if candidates:
+                latest = candidates[0]
+                print(f"Resuming previous session from checkpoint: {latest}")
+                with open(latest, "rb") as f:
+                    wf = pickle.load(f)
+                # Continue the workflow from its saved phase status
+                wf.perform_research()
+                sys.exit(0)
+            else:
+                print("No previous checkpoints found in state_saves/. Starting a fresh run.")
+        except Exception as e:
+            print(f"Failed to load previous checkpoint, starting fresh. Error: {e}")
     if parallel_labs:
         remove_figures()
         GLOBAL_AGENTRXIV = AgentRxiv()
