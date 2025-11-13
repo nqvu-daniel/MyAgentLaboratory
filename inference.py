@@ -72,8 +72,21 @@ def query_model(model_str, prompt, system_prompt, openai_api_key=None, gemini_ap
         anthropic_api_key = preloaded_anthropic
     if gemini_api_key is None and preloaded_gemini is not None:
         gemini_api_key = preloaded_gemini
-    if (openai_api_key is None and anthropic_api_key is None and gemini_api_key is None
-            and not os.getenv('DEEPSEEK_API_KEY')):
+
+    # Check if using CLI-based backends that don't require API keys
+    model_lower = (model_str or "").lower()
+    is_cli_backend = (
+        model_str in ("claude", "claude-cli", "anthropic-cli") or
+        os.getenv('USE_CLAUDE_CLI') or
+        os.getenv('USE_CODEX_CLI') or
+        os.getenv('USE_CODEX_SDK') or
+        ('codex' in model_lower and (os.getenv('CODEX_API_KEY') or os.getenv('USE_CODEX_CLI')))
+    )
+
+    # Only require API keys if not using CLI backends
+    if (not is_cli_backend and
+        openai_api_key is None and anthropic_api_key is None and gemini_api_key is None
+        and not os.getenv('DEEPSEEK_API_KEY')):
         raise Exception("No API key provided in query_model function")
     if openai_api_key is not None:
         openai.api_key = openai_api_key

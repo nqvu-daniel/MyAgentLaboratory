@@ -961,7 +961,31 @@ if __name__ == "__main__":
     if api_key is not None and os.getenv('OPENAI_API_KEY') is None: os.environ["OPENAI_API_KEY"] = args.api_key
     if deepseek_api_key is not None and os.getenv('DEEPSEEK_API_KEY') is None: os.environ["DEEPSEEK_API_KEY"] = args.deepseek_api_key
 
-    if not api_key and not deepseek_api_key: raise ValueError("API key must be provided via --api-key / -deepseek-api-key or the OPENAI_API_KEY / DEEPSEEK_API_KEY environment variable.")
+    # Allow CLI-based backends (e.g., codex or claude-cli) to run without API keys
+    def _looks_cli_backend(m):
+        try:
+            s = str(m or "").strip().lower()
+        except Exception:
+            return False
+        if s in ("claude", "claude-cli", "anthropic-cli"):
+            return True
+        if "codex" in s:
+            return True
+        return False
+
+    candidate_backends = [args.llm_backend]
+    try:
+        if hasattr(args, 'lit_review_backend') and args.lit_review_backend:
+            candidate_backends.append(args.lit_review_backend)
+    except Exception:
+        pass
+    all_cli = all(_looks_cli_backend(m) for m in candidate_backends if m)
+
+    if (not api_key and not deepseek_api_key and not all_cli):
+        raise ValueError(
+            "API key required. Provide via YAML fields 'api-key'/'deepseek-api-key' or env vars OPENAI_API_KEY/DEEPSEEK_API_KEY. "
+            "If using CLI backends like 'codex' or 'claude-cli', keys are optional."
+        )
 
     if human_mode or args.research_topic is None: research_topic = input("Please name an experiment idea for AgentLaboratory to perform: ")
     else: research_topic = args.research_topic
