@@ -1,5 +1,8 @@
 # Agent Laboratory: Using LLM Agents as Research Assistants
 
+This repository contains an experimental adaptation of [Agent Laboratory](https://agentlaboratory.github.io/), originally developed by Samuel Schmidgall and collaborators. The local work adds Claude Code and Codex integrations, runtime configuration, experiment status tracking, and literature-search tooling. The [upgrade log](UPGRADE_LOG.md) details those changes.
+
+The setup notes below cover multiple runtimes. Each has its own prerequisites, and the agent workflows were not run end to end for this README.
 
 <p align="center">
   <img src="media/AgentLabLogo.png" alt="Demonstration of the flow of AgentClinic" style="width: 99%;">
@@ -347,5 +350,3 @@ Sample Agent Skills file
 - Use directly with Claude Code:
   - `claude --print --output-format json --agents "$(cat claude_agents.json)" 'Use the postdoc agent to draft a plan for Phase: plan formulation'`
   - or set `CLAUDE_AGENTS_FILE=./claude_agents.json` and let Agent Lab pass it through automatically.
-
- 
